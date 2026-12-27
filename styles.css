@@ -1,439 +1,317 @@
-/* 通用样式 */
-
-/* 组件样式 - 从JavaScript中迁移的样式 */
-
-/* 文本区域样式 */
-.cs-textarea {
-  width: 300px !important;
-  height: 60px !important;
+/* Local layout tokens: leave the host's typography, palette and controls intact. */
+.cloud-sync-page,
+.cs-modal-content {
+  --cs-border: var(--background-modifier-border);
+  --cs-surface: var(--background-primary);
+  --cs-muted: var(--text-muted);
+  --cs-accent: var(--interactive-accent);
+  --cs-radius: 12px;
+  --cs-space: 20px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
+.cloud-sync-page { container: cloud-sync / inline-size; }
+.cloud-sync-page *, .cs-modal-content * { box-sizing: border-box; }
 
-/* 粗体警告文本 */
-.cs-warning-bold {
-  font-weight: bold;
+/* One surface per major section, rather than a card around every setting. */
+.cloud-sync-page .cloud-sync-settings {
+  min-width: 0;
+  margin: 0 0 24px;
+  padding: 18px var(--cs-space) 6px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  background: var(--cs-surface);
 }
-
-/* 按钮容器间距 */
-.cs-button-container-gap {
-  gap: 6px;
+.cloud-sync-page .cloud-sync-settings > .setting-item-heading {
+  margin: 0 0 8px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--cs-border);
 }
-
-/* 相对定位容器 */
-.cs-relative-container {
-  position: relative;
-}
-
-/* 通用输入框样式 */
-.cs-input-with-icon {
-  padding-right: 30px !important;
-}
-
-.cs-input-wide {
-  width: 300px !important;
-}
-
-.cs-input-multiline {
-  width: 300px !important;
-  height: 60px !important;
-}
-
-/* 图标样式 */
-.cs-eye-icon {
-  font-size: 16px;
-  color: var(--text-normal);
-  cursor: pointer;
-}
-
-/* 按钮容器样式 */
-.cs-button-container {
-  display: flex;
-  margin-left: 8px;
-}
-
-/* 按钮样式 */
-.cs-button {
-  padding: 2px 6px;
-  font-size: 11px;
-  height: 24px;
-  cursor: pointer;
-}
-
-.cs-primary-button {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-.cs-secondary-button {
-  background-color: var(--interactive-accent-hover);
-  color: var(--text-on-accent);
-}
-
-/* 警告文本样式 */
-.cs-warning-text {
-  color: var(--text-error);
-}
-
-.cs-small-warning-text {
-  color: var(--text-error);
-  font-size: 0.7em;
-}
-
-/* 值显示样式 */
-.cs-value-display {
-  margin-right: 10px;
-}
-
-/* 高亮文本 */
-.cs-highlight {
-  font-weight: bold;
-  color: var(--text-accent);
-}
-
-.cloud-sync-settings {
-  margin-top: 1em;
-  margin-bottom: 1em;
-  padding: 1em;
-  border-radius: 5px;
-  background-color: var(--background-secondary);
-}
-
-.cloud-sync-setting-item {
-  margin-bottom: 15px;
-}
-
-.cloud-sync-divider {
-  margin: 20px 0;
-  border-top: 1px solid var(--background-modifier-border);
-}
-
-/* 进度条样式 */
-.cloud-sync-progress-container {
-  width: 100%;
-  height: 8px;
-  background-color: var(--background-modifier-border);
-  border-radius: 4px;
-  margin: 10px 0;
-  overflow: hidden;
-}
-
-.cloud-sync-progress-bar {
-  height: 100%;
-  background-color: var(--interactive-accent);
-  border-radius: 4px;
-  transition: width 0.3s ease;
-}
-
-/* 表单样式 */
-.cloud-sync-form-group {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 15px;
-}
-
-.cloud-sync-form-group .setting-item-info {
-  margin-bottom: 5px;
-}
-
-.cloud-sync-form-group input,
-.cloud-sync-form-group select {
-  width: 100%;
-}
-
-/* 必填字段标记 */
-.cloud-sync-required::after {
-  content: " *";
-  color: var(--color-red);
-}
-
-/* 测试连接按钮 */
-.cloud-sync-test-button {
-  margin-top: 10px;
-}
-
-/* 状态指示器 */
-.cloud-sync-status {
-  margin-top: 0.5em;
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-
-.cloud-sync-status-success {
-  color: var(--text-success);
-}
-
-.cloud-sync-status-error {
-  color: var(--text-error);
-}
-
-.cloud-sync-status-loading {
+.cloud-sync-page .cloud-sync-settings > .setting-item-heading .setting-item-name {
+  font-size: var(--font-ui-large, 18px);
+  font-weight: 650;
+  line-height: 1.5;
   color: var(--text-normal);
 }
-
-/* 警告提示 */
-.cloud-sync-warning {
-  color: var(--text-warning);
-  font-size: 0.85em;
-  margin-top: 0.5em;
-}
-
-/* 密码显示/隐藏按钮 */
-.eye-icon-container {
-  position: absolute;
-  right: 0.5em;
-  top: 50%;
-  transform: translateY(-50%);
-  cursor: pointer;
-  opacity: 0.7;
-  width: 16px;
-  height: 16px;
-  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>');
-  background-repeat: no-repeat;
-  background-position: center;
-  z-index: 1;
-  font-size: 16px;
-  color: var(--text-normal);
-  pointer-events: auto;
-}
-
-.eye-icon-container:hover {
-  opacity: 1;
-}
-
-/* 按钮样式 */
-.cloud-sync-button {
-  border-radius: 4px;
-  padding: 2px 6px;
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  font-size: 11px;
-  min-width: auto;
-  height: 24px;
-  line-height: 1;
-}
-
-/* 输入框容器相对定位 */
-.cloud-sync-input-container {
-  position: relative;
-}
-
-/* 输入框右侧留空间 */
-.cloud-sync-password-input {
-  padding-right: 30px;
-}
-
-/* 标签样式 */
-.cloud-sync-settings h3 {
-  margin-top: 0;
-  margin-bottom: 1em;
-  padding-bottom: 0.5em;
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.cloud-sync-settings h4 {
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
-  color: var(--text-accent);
-}
-
-/* 设置项分隔线 */
-.setting-item:not(:last-child) {
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-/* 子设置部分样式 */
-.cloud-sync-subsection {
-  margin-top: 0.5rem !important;
-  margin-bottom: 0.5rem !important;
-  padding-top: 0 !important;
-}
-
-.cloud-sync-subtitle {
-  font-size: 0.95rem !important;
-  color: var(--color-accent) !important;
-  margin-top: 0.5rem !important;
-  margin-bottom: 0.5rem !important;
-  font-weight: 600 !important;
-}
-
-/* 同步间隔显示样式 */
-.sync-interval-display {
-  display: inline-block;
-  min-width: 1.5em;
-  text-align: center;
-  font-weight: 600;
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  padding: 0.2em 0.5em;
-  border-radius: 1em;
-  font-size: 0.85em;
-}
-
-/* 坚果云特定设置样式 */
-.cloud-sync-jianguoyun-settings {
-  margin: 1em 0;
-  padding: 1em;
-  border-radius: 5px;
-  background-color: var(--background-primary-alt);
-  border-left: 3px solid var(--interactive-accent);
-}
-
-.cloud-sync-jianguoyun-header {
-  margin-bottom: 0.75em;
-}
-
-.cloud-sync-jianguoyun-header h4 {
-  font-size: 1em !important;
-  font-weight: 600 !important;
-  color: var(--text-accent) !important;
-  margin: 0 0 0.5em 0 !important;
-}
-
-.cloud-sync-info-panel {
-  background-color: var(--background-secondary);
-  border-radius: 4px;
-  padding: 0.75em;
-  margin-bottom: 1em;
-}
-
-.cloud-sync-info-text {
-  font-size: 0.9em !important;
-  color: var(--text-normal) !important;
-  margin: 0 !important;
-  line-height: 1.5 !important;
-}
-
-/* 高亮显示提示文本 */
-.cloud-sync-info-text strong,
-.cloud-sync-info-text b,
-.cloud-sync-info-text .highlight,
-.cloud-sync-tip-text .highlight {
-  color: var(--text-error) !important;
-  font-weight: 600 !important;
-  background-color: rgba(255, 0, 0, 0.05) !important;
-  padding: 1px 3px !important;
-  border-radius: 3px !important;
-  display: inline-block !important;
-}
-
-/* 确保坚果云设置项样式一致性 */
-.cloud-sync-jianguoyun-setting {
-  padding: 0.75em 0 !important;
-}
-
-.cloud-sync-jianguoyun-setting .setting-item-info {
-  font-size: 0.9em !important;
-}
-
-.cloud-sync-jianguoyun-setting .setting-item-name {
-  font-size: 0.95em !important;
-  font-weight: 500 !important;
-}
-
-.cloud-sync-jianguoyun-setting .setting-item-description {
-  font-size: 0.85em !important;
-}
-
-/* 提示信息样式 */
-.cloud-sync-other-provider {
-  display: flex;
-  align-items: flex-start;
-  padding: 0.75em;
-  background-color: var(--background-primary-alt);
-  border-radius: 4px;
-  margin: 1em 0;
-  border-left: 3px solid var(--text-error);
-}
-
-.cloud-sync-tip-icon {
-  font-size: 1em;
-  margin-right: 0.5em;
-  flex-shrink: 0;
-  color: var(--text-error) !important;
-}
-
-.cloud-sync-tip-text {
-  font-size: 0.9em !important;
-  color: var(--text-normal) !important;
-  margin: 0 !important;
-  line-height: 1.5 !important;
-}
-
-.cloud-sync-tip-text .highlight {
-  color: var(--text-error) !important;
-  font-weight: 600 !important;
-}
-
-/* 响应式样式调整，确保在各种窗口大小下保持一致 */
-@media (max-width: 768px) {
-  .cloud-sync-jianguoyun-settings,
-  .cloud-sync-other-provider {
-    padding: 0.75em;
-  }
-  
-  .cloud-sync-jianguoyun-header h4 {
-    font-size: 0.95em !important;
-  }
-  
-  .cloud-sync-info-text,
-  .cloud-sync-tip-text {
-    font-size: 0.85em !important;
-  }
-  
-  .cloud-sync-jianguoyun-setting .setting-item-name {
-    font-size: 0.9em !important;
-  }
-  
-  .cloud-sync-jianguoyun-setting .setting-item-description {
-    font-size: 0.8em !important;
-  }
-}
-
-/* 开发中的云盘服务样式 */
-.cloud-sync-developing {
-  position: relative;
-  opacity: 0.7;
-}
-
-.cloud-sync-developing::after {
-  content: "开发中";
-  position: absolute;
-  top: 0;
-  right: 0;
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  transform: translate(-5px, 0);
-}
-
-.cloud-sync-developing .setting-item-description {
-  color: var(--text-faint);
-  font-style: italic;
-}
-
-.cloud-sync-developing .toggle-container {
-  opacity: 0.5;
-}
-
-/* 功能开发中提示框样式 */
-.cloud-sync-developing-notice {
-  background-color: var(--background-modifier-border);
-  border-left: 4px solid var(--interactive-accent);
-  padding: 10px 15px;
-  margin-bottom: 15px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-}
-
-.cloud-sync-developing-notice .cloud-sync-tip-icon {
-  font-size: 20px;
-  margin-right: 10px;
-}
-
-.cloud-sync-developing-notice .cloud-sync-tip-text {
+.cloud-sync-page .cloud-sync-subsection {
+  min-width: 0;
   margin: 0;
+  padding: 16px 0 6px;
+  border-bottom: 1px solid var(--cs-border);
+}
+.cloud-sync-page .cloud-sync-subsection:last-child { border-bottom: 0; }
+.cloud-sync-page .cloud-sync-subsection > .setting-item-heading {
+  margin: 0 0 4px;
+  padding: 0 0 8px;
+}
+.cloud-sync-page .cloud-sync-subsection > .setting-item-heading .setting-item-name {
+  font-size: calc(var(--font-ui-medium, 15px) + 1px);
+  color: var(--text-normal);
+  font-weight: 650;
+}
+.cloud-sync-page .cs-credential-settings {
+  margin: 8px 0 4px;
+  padding: 14px 14px 4px;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+/* Override native row geometry only inside Cloud Sync, including 1.16 settings. */
+.cloud-sync-page .setting-item,
+.cs-modal-content .setting-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px 20px;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 14px 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.cloud-sync-page .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading),
+.cs-modal-content .setting-item + .setting-item {
+  border-top: 1px solid color-mix(in srgb, var(--cs-border) 65%, transparent);
+}
+.cloud-sync-page .setting-item-heading {
+  padding: 0 0 8px;
+  margin: 0;
+  background: transparent;
+}
+.cloud-sync-page .setting-item .setting-item-info,
+.cs-modal-content .setting-item .setting-item-info {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  align-self: center;
+  overflow: visible;
+}
+.cloud-sync-page .setting-item .setting-item-name,
+.cs-modal-content .setting-item .setting-item-name {
+  font-size: var(--font-ui-medium, 15px);
   font-weight: 500;
+  line-height: 1.55;
+  color: var(--text-normal);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.cloud-sync-page .setting-item.mod-action .setting-item-name { color: var(--text-normal); }
+.cloud-sync-page .setting-item.mod-action:hover { background: transparent; }
+.cloud-sync-page .setting-item-description,
+.cs-modal-content .setting-item-description {
+  margin: 0;
+  padding-top: 4px;
+  font-size: var(--font-ui-small, 13px);
+  font-weight: var(--font-normal, 400);
+  color: var(--cs-muted);
+  line-height: 1.65;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.cloud-sync-page .setting-item .setting-item-control,
+.cs-modal-content .setting-item .setting-item-control {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.cloud-sync-page .setting-item-control:empty,
+.cs-modal-content .setting-item-control:empty { display: none; }
+.cloud-sync-page .setting-item-info:has(.setting-item-name:empty):has(.setting-item-description:empty) { display: none; }
+.cloud-sync-page .setting-item:has(.setting-item-info:has(.setting-item-name:empty):has(.setting-item-description:empty)) { justify-content: flex-end; }
+
+.cloud-sync-page .setting-item-control input:is([type="text"], [type="password"]),
+.cloud-sync-page .setting-item-control select,
+.cs-modal-content .setting-item-control input:is([type="text"], [type="password"]) {
+  width: clamp(156px, 34cqi, 280px);
+  max-width: 100%;
+  min-height: 36px;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.5;
+}
+.cloud-sync-page .setting-item-control button,
+.cs-modal-content .setting-item-control button {
+  min-height: 34px;
+  height: auto;
+  padding: 6px 12px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.cloud-sync-page .setting-item-control .clickable-icon { flex: 0 0 auto; }
+.cloud-sync-page .setting-item:has(textarea) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+.cloud-sync-page .setting-item:has(textarea) .setting-item-info { align-self: stretch; flex: 0 0 auto; }
+.cloud-sync-page .setting-item:has(textarea) .setting-item-control { width: 100%; justify-content: stretch; }
+.cloud-sync-page .setting-item textarea {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 64px;
+  min-height: 64px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.55;
+  resize: vertical;
+}
+.cloud-sync-page .cloud-sync-required { font-weight: 600; }
+
+/* Overview: accent and tabular numerals are the visual anchors. */
+.cloud-sync-page .cs-overview {
+  padding: 22px var(--cs-space) 8px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--cs-accent) 5%, var(--cs-surface)), var(--cs-surface) 52%);
+}
+.cs-overview-heading { margin-bottom: 16px; }
+.cloud-sync-page .cs-overview-heading h2 {
+  margin: 5px 0 4px;
+  padding: 0;
+  font-size: clamp(22px, 4cqi, 28px);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--text-normal);
+}
+.cs-overview-heading p { margin: 0; }
+.cs-eyebrow {
+  display: inline-block;
+  color: var(--text-accent);
+  letter-spacing: .14em;
+  font-size: var(--font-ui-smaller, 11px);
+  font-weight: 650;
+  line-height: 1.6;
+}
+.cs-muted { color: var(--text-muted); font-size: var(--font-ui-small, 13px); line-height: 1.65; overflow-wrap: anywhere; }
+.cs-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cs-metric {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  background: var(--cs-surface);
+}
+.cs-metric-label { font-size: var(--font-ui-smaller, 12px); color: var(--cs-muted); line-height: 1.55; }
+.cs-metric-value {
+  margin-top: 4px;
+  font-size: clamp(22px, 4.5cqi, 32px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+.cs-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 8px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: var(--font-ui-smaller, 11px);
+  font-weight: 500;
+  line-height: 1.5;
+  background: var(--background-modifier-hover);
   color: var(--text-muted);
-} 
+  white-space: nowrap;
+}
+.cs-badge-success { color: var(--text-success); background: color-mix(in srgb, var(--text-success) 10%, transparent); }
+.cs-badge-warning { color: var(--text-warning, var(--color-orange)); background: color-mix(in srgb, var(--color-orange) 12%, transparent); }
+.cs-badge-error { color: var(--text-error); background: color-mix(in srgb, var(--text-error) 10%, transparent); }
+.cs-disclosure {
+  border-top: 1px solid var(--cs-border);
+  margin: 4px 0;
+  padding: 4px 0;
+}
+.cs-disclosure summary {
+  cursor: pointer;
+  font-size: var(--font-ui-small, 13px);
+  font-weight: 550;
+  color: var(--text-muted);
+  line-height: 1.65;
+  padding: 10px 2px;
+}
+.cs-disclosure summary:hover { color: var(--text-normal); }
+.cs-disclosure-body { padding: 0 12px; border-inline-start: 2px solid var(--cs-border); }
+.cs-oauth-challenge:not([hidden]) { margin: 10px 0; padding: 12px; border: 1px solid var(--cs-border); border-radius: 8px; }
+.cs-oauth-challenge[hidden] { display: none; }
+.cs-device-code { font-size: 22px; font-family: var(--font-monospace); letter-spacing: .1em; user-select: text; }
+
+/* History and comparison dialogs use the same rhythm, scoped to the plugin. */
+.cs-modal-content { container: cloud-sync-modal / inline-size; }
+.cs-modal-content > p:first-child { margin-top: 0; }
+.cs-task-list { display: grid; gap: 10px; margin-top: 12px; }
+.cs-task-card { border: 1px solid var(--cs-border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.cs-task-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.cs-task-header .cs-badge { margin: 0; }
+.cs-task-counts { margin-top: 8px; font-size: var(--font-ui-small); font-variant-numeric: tabular-nums; line-height: 1.65; }
+.cs-task-failure { color: var(--text-error); font-size: var(--font-ui-small); margin-top: 8px; line-height: 1.65; overflow-wrap: anywhere; }
+.cs-empty { color: var(--text-muted); text-align: center; padding: 24px 0; }
+.cs-live-progress:not([hidden]) { padding: 8px 0 12px; }
+.cs-live-progress[hidden] { display: none; }
+.cs-live-progress progress { width: 100%; height: 6px; accent-color: var(--interactive-accent); }
+.cs-plan-list { max-height: 42vh; overflow-y: auto; }
+.cs-plan-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--cs-border); }
+.cs-plan-row .cs-badge { flex: 0 0 auto; margin: 0; }
+.cs-plan-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.cs-plan-warning { padding: 12px; color: var(--text-error); border: 1px solid var(--background-modifier-error); border-radius: 8px; }
+.cs-comparison-modal { width: min(1000px, 92vw); }
+.cs-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cs-comparison-panel { min-width: 0; }
+.cs-comparison-panel h4 { margin: 0 0 8px; line-height: 1.5; }
+.cs-comparison-panel pre { max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; background: var(--background-secondary); padding: 12px; border: 1px solid var(--cs-border); border-radius: 8px; user-select: text; }
+.cs-diff-changed { background: color-mix(in srgb, var(--color-orange) 18%, transparent); border-inline-start: 2px solid var(--color-orange); }
+.cs-diff-line, .cs-diff-changed { min-height: 1.6em; padding-inline: 4px; }
+.cs-modal-content .setting-item:has(textarea) { flex-direction: column; align-items: stretch; }
+.cs-modal-content .setting-item:has(textarea) .setting-item-info { align-self: stretch; }
+.cs-modal-content .setting-item:has(textarea) .setting-item-control, .cs-modal-content textarea { width: 100%; }
+.cs-modal-content textarea { min-height: 180px; resize: vertical; }
+
+@container cloud-sync (max-width: 560px) {
+  .cloud-sync-settings { --cs-space: 14px; }
+  .cs-metrics { gap: 6px; }
+  .cs-metric { padding: 10px 8px; }
+  .cloud-sync-page .setting-item:has(input:is([type="text"], [type="password"], [type="range"]), select, button:not(.clickable-icon)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .cloud-sync-page .setting-item:has(input:is([type="text"], [type="password"], [type="range"]), select, button:not(.clickable-icon)) .setting-item-info { align-self: stretch; }
+  .cloud-sync-page .setting-item:has(input:is([type="text"], [type="password"], [type="range"]), select, button:not(.clickable-icon)) .setting-item-control { width: 100%; justify-content: flex-start; }
+  .cloud-sync-page .setting-item-control input:is([type="text"], [type="password"], [type="range"]),
+  .cloud-sync-page .setting-item-control select { flex: 1 1 120px; width: 100%; min-width: 0; }
+  .cloud-sync-page .setting-item-control button:not(.clickable-icon) { flex: 1 1 auto; }
+}
+@container cloud-sync (max-width: 340px) {
+  .cs-metrics { grid-template-columns: 1fr; }
+  .cs-metric { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cs-metric-value { margin: 0; }
+}
+@container cloud-sync-modal (max-width: 520px) {
+  .cs-comparison { grid-template-columns: 1fr; }
+  .cs-modal-content .setting-item:has(button, input[type="text"]) { flex-direction: column; align-items: stretch; gap: 8px; }
+  .cs-modal-content .setting-item:has(button, input[type="text"]) .setting-item-info { align-self: stretch; }
+  .cs-modal-content .setting-item:has(button, input[type="text"]) .setting-item-control { width: 100%; justify-content: flex-start; }
+  .cs-modal-content .setting-item-control input[type="text"] { flex: 1; width: 100%; }
+}

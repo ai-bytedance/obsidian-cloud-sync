@@ -1,12 +1,13 @@
 {
   "name": "cloud-sync",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "一个支持多种云存储服务的Obsidian同步插件",
   "main": "main.js",
   "scripts": {
+    "test": "node --test tests/regression.cjs",
+    "test:loopback": "node --test tests/oauth-loopback.cjs",
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "version": "node version-bump.mjs && git add manifest.json versions.json"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
   },
   "keywords": [
     "obsidian",
@@ -18,19 +19,11 @@
   "author": "Bing",
   "license": "MIT",
   "devDependencies": {
-    "@types/crypto-js": "^4.2.2",
     "@types/node": "^18.11.9",
-    "@typescript-eslint/eslint-plugin": "^6.0.0",
-    "@typescript-eslint/parser": "^6.0.0",
     "builtin-modules": "3.3.0",
     "esbuild": "^0.19.2",
-    "obsidian": "latest",
+    "obsidian": "1.10.3",
     "tslib": "2.4.0",
     "typescript": "4.9.5"
-  },
-  "dependencies": {
-    "crypto-js": "^4.2.0",
-    "monkey-around": "^2.3.0",
-    "webdav": "^5.8.0"
   }
 }

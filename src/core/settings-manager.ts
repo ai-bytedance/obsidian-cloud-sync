@@ -1,9 +1,8 @@
-import { PluginSettings, DEFAULT_SETTINGS } from '@models/plugin-settings';
+import { PluginSettings, DEFAULT_SETTINGS, StorageProviderType, defaultProviderPolicy } from '@models/plugin-settings';
 import CloudSyncPlugin from '@main';
 import { AutoSyncManager } from '@src/core/auto-sync-manager';
 import { ProviderManager } from '@src/core/provider-manager';
-import { NotificationManager } from '@services/notification/notification-manager';
-import { ModuleLogger } from '@services/log/log-service';
+import { CredentialStore } from '@services/crypto/local-credentials';
 
 /**
  * 设置管理器类
@@ -13,7 +12,9 @@ import { ModuleLogger } from '@services/log/log-service';
 export class SettingsManager {
   private autoSyncManager: AutoSyncManager | null = null;
   private providerManager: ProviderManager | null = null;
-  private logger: ModuleLogger;
+  private saveQueue: Promise<void> = Promise.resolve();
+  private changingCredentials = false;
+  readonly credentials: CredentialStore;
   
   /**
    * 构造函数
@@ -21,12 +22,7 @@ export class SettingsManager {
    * @param notificationManager 通知管理器
    * @author Bing
    */
-  constructor(
-    private plugin: CloudSyncPlugin,
-    private notificationManager: NotificationManager
-  ) {
-    this.logger = this.plugin.logService.getModuleLogger('SettingsManager');
-  }
+  constructor(private plugin: CloudSyncPlugin) { this.credentials = new CredentialStore(plugin.app); }
   
   /**
    * 设置依赖组件
@@ -49,32 +45,21 @@ export class SettingsManager {
    * @author Bing
    */
   async loadSettings(): Promise<PluginSettings> {
-    // 加载用户设置，与默认设置合并
-    const settings = Object.assign({}, DEFAULT_SETTINGS, await this.plugin.loadData());
-    
-    // 确保同步模式和同步方向有有效值
-    if (!settings.syncMode) {
-      this.logger.info('同步模式无效，设置为默认值: incremental');
-      settings.syncMode = 'incremental';
-    }
-    
-    if (!settings.syncDirection) {
-      this.logger.info('同步方向无效，设置为默认值: bidirectional');
-      settings.syncDirection = 'bidirectional';
-    }
-    
-    // 处理同步间隔与自动同步的关联逻辑 
-    if (settings.syncInterval === 0 && settings.enableSync) {
-      this.logger.info('加载设置时检测到同步间隔为0但同步已启用，自动关闭同步功能');
+    const merge = (defaults: any, saved: any): any => {
+      if (Array.isArray(defaults)) return Array.isArray(saved) ? saved : [...defaults];
+      if (defaults && typeof defaults === 'object') {
+        return Object.fromEntries(Object.keys(defaults).map(key => [key, merge(defaults[key], saved?.[key])]));
+      }
+      return typeof saved === typeof defaults ? saved : defaults;
+    };
+    const settings: PluginSettings = merge(DEFAULT_SETTINGS, await this.plugin.loadData());
+    await this.credentials.load(settings);
+    if (!settings.setupConfirmed) {
       settings.enableSync = false;
+      settings.syncInterval = 0;
+      settings.deleteLocalExtraFiles = false;
+      settings.deleteRemoteExtraFiles = false;
     }
-    
-    // 记录加载的设置
-    this.logger.info('加载的设置，同步模式: ' + settings.syncMode + 
-                    ', 同步方向: ' + settings.syncDirection + 
-                    ', 自动同步: ' + settings.enableSync + 
-                    ', 同步间隔: ' + settings.syncInterval);
-    
     return settings;
   }
   
@@ -83,155 +68,99 @@ export class SettingsManager {
    * @param newSettings 新设置
    * @author Bing
    */
-  async saveSettings(newSettings?: PluginSettings) {
-    // 保存之前的自动同步设置状态，用于检测变化
-    const oldEnableSync = this.plugin.settings.enableSync;
-    const oldSyncInterval = this.plugin.settings.syncInterval;
-    const oldEnabledProviders = [...(this.plugin.settings.enabledProviders || [])];
-    
-    // 检查WebDAV之前的状态
-    const oldWebDAVEnabled = this.plugin.settings.providerSettings?.webdav?.enabled;
-    
-    if (newSettings) {
-      this.plugin.settings = newSettings;
-    }
-    
-    // 处理同步间隔与自动同步的关联逻辑
-    if (this.plugin.settings.syncInterval === 0 && this.plugin.settings.enableSync) {
-      this.logger.info('设置同步间隔为0，自动关闭同步功能');
-      this.plugin.settings.enableSync = false;
-    }
-    
-    await this.plugin.saveData(this.plugin.settings);
-    
-    // 确保所需的依赖组件已设置
-    if (!this.providerManager || !this.autoSyncManager) {
-      this.logger.warning('保存设置时未设置必要的依赖组件');
-      return;
-    }
-    
-    // 检查WebDAV设置是否发生变化
-    const newWebDAVEnabled = this.plugin.settings.providerSettings?.webdav?.enabled;
-    const webdavEnableChanged = oldWebDAVEnabled !== newWebDAVEnabled;
-    
-    // 检查enabledProviders是否发生变化
-    const newEnabledProviders = this.plugin.settings.enabledProviders || [];
-    let providersChanged = false;
-    
-    if (oldEnabledProviders.length !== newEnabledProviders.length) {
-      providersChanged = true;
-    } else {
-      // 检查内容是否有变化
-      for (const provider of oldEnabledProviders) {
-        if (!newEnabledProviders.includes(provider)) {
-          providersChanged = true;
-          break;
-        }
+  async saveSettings(newSettings?: PluginSettings): Promise<void> {
+    if (this.changingCredentials) throw new Error('正在切换凭据保护状态，请稍后再试');
+    if (this.credentials.locked) throw new Error('请先解锁凭据');
+    if (this.plugin.isUnloading) throw new Error('插件已停止');
+    if (newSettings) this.plugin.settings = JSON.parse(JSON.stringify(newSettings));
+    this.validateAndFixSettings();
+    this.plugin.logService.setLogLevel(this.plugin.settings.debugMode ? this.plugin.settings.logLevel : 'info');
+    const snapshot = JSON.parse(JSON.stringify(this.plugin.settings));
+    const save = this.saveQueue.catch(() => {}).then(async () => {
+      await this.plugin.saveData(await this.credentials.save(snapshot));
+      if (this.plugin.isUnloading) return;
+      await this.refreshRuntime();
+    });
+    this.saveQueue = save;
+    return save;
+  }
+
+  async changeCredentialProtection(action: 'protect' | 'unlock' | 'lock' | 'reset' | 'change', passphrase = '', nextPassphrase = '') {
+    if (this.plugin.syncInProgress || this.plugin.isUnloading) throw new Error('请等待当前操作结束');
+    this.changingCredentials = true;
+    this.plugin.syncInProgress = true;
+    this.plugin.syncManager?.refreshStatus();
+    try {
+      await this.saveQueue.catch(() => {});
+      if (this.plugin.isUnloading) throw new Error('插件已停止');
+      if (action === 'protect') await this.credentials.protect(this.plugin.settings, passphrase);
+      else if (action === 'change') await this.credentials.changePassphrase(this.plugin.settings, passphrase, nextPassphrase);
+      else if (action === 'unlock') {
+        await this.credentials.unlock(this.plugin.settings, passphrase);
+      } else {
+        if (action === 'lock') this.credentials.lock();
+        else this.credentials.reset();
+        const settings = JSON.parse(JSON.stringify(this.plugin.settings));
+        await this.credentials.load(settings);
+        this.plugin.settings = settings;
       }
-    }
-    
-    // 检查同步设置是否发生变化
-    const enableSyncChanged = oldEnableSync !== this.plugin.settings.enableSync;
-    const syncIntervalChanged = oldSyncInterval !== this.plugin.settings.syncInterval;
-    
-    // 由于设置管理是一个关键点，添加更多调试信息
-    this.logger.info('保存设置，变更检测: ' + 
-                     JSON.stringify({
-                       enableSyncChanged,
-                       syncIntervalChanged,
-                       providersChanged,
-                       webdavEnableChanged
-                     }));
-    
-    // 重新初始化存储提供商 - 无条件执行以确保同步状态正确
-    this.logger.info('重新初始化存储提供商...');
-    await this.providerManager.initializeProviders();
-    
-    // 更新插件中的提供商映射引用
-    this.plugin.storageProviders = this.providerManager.getProviders();
-    
-    // 如果任何相关设置发生变化，更新自动同步状态
-    if (enableSyncChanged || syncIntervalChanged || providersChanged || webdavEnableChanged) {
-      this.logger.info('同步相关设置已变更，更新自动同步状态');
-      this.autoSyncManager.updateAutoSyncStatus();
+      if (action === 'reset') {
+        this.plugin.settings.enableSync = false;
+        this.plugin.settings.syncInterval = 0;
+        await this.plugin.saveData(await this.credentials.save(this.plugin.settings));
+      }
+      if (action === 'lock') this.providerManager?.uploadSessions.clearMemory();
+      if (action === 'reset' || action === 'change') this.providerManager?.uploadSessions.clear();
+      await this.refreshRuntime();
+    } finally {
+      this.changingCredentials = false;
+      this.plugin.syncInProgress = false;
+      this.plugin.syncManager?.refreshStatus();
     }
   }
-  
-  /**
-   * 验证并修复设置一致性问题
-   * @returns 是否需要保存设置
-   * @author Bing
-   */
+
+  private async refreshRuntime() {
+    if (this.plugin.isUnloading) return;
+    if (this.providerManager) {
+      await this.providerManager.initializeProviders();
+      this.plugin.storageProviders = this.providerManager.getProviders();
+    }
+    this.autoSyncManager?.updateAutoSyncStatus();
+    this.plugin.syncManager?.refreshStatus?.();
+  }
+
   validateAndFixSettings(): boolean {
-    let needSave = false;
-    
-    this.logger.info('验证设置一致性...');
-    
-    // 检查设置的基本结构
-    if (!this.plugin.settings.enabledProviders) {
-      this.plugin.settings.enabledProviders = [];
-      needSave = true;
+    const settings = this.plugin.settings;
+    const before = JSON.stringify(settings);
+    if (!Array.isArray(settings.enabledProviders)) settings.enabledProviders = [];
+    settings.enabledProviders = Array.from(new Set(settings.enabledProviders || []))
+      .filter(type => Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS.providerSettings, type));
+    if (!['debug', 'info', 'warning', 'error'].includes(settings.logLevel)) settings.logLevel = 'info';
+    if (!settings.setupConfirmed) {
+      settings.enableSync = false;
+      settings.deleteLocalExtraFiles = false;
+      settings.deleteRemoteExtraFiles = false;
     }
-    
-    // 检查 WebDAV 配置
-    if (this.plugin.settings.providerSettings.webdav) {
-      // 如果 WebDAV 已配置但不在 enabledProviders 中
-      const webdavConfigured = 
-        this.plugin.settings.providerSettings.webdav?.serverUrl && 
-        this.plugin.settings.providerSettings.webdav?.username && 
-        this.plugin.settings.providerSettings.webdav?.password;
-      
-      if (webdavConfigured) {
-        const isInEnabled = this.plugin.settings.enabledProviders.includes('webdav');
-        const isEnabled = this.plugin.settings.providerSettings.webdav?.enabled;
-        
-        if (isEnabled && !isInEnabled) {
-          // 修复：已启用但不在列表中
-          this.logger.info('修复：WebDAV已启用但不在enabledProviders列表中');
-          this.plugin.settings.enabledProviders.push('webdav');
-          needSave = true;
-        } else if (!isEnabled && isInEnabled) {
-          // 修复：在列表中但未启用
-          this.logger.info('修复：WebDAV在enabledProviders列表中但未启用，从列表中移除');
-          this.plugin.settings.enabledProviders = this.plugin.settings.enabledProviders.filter(p => p !== 'webdav');
-          needSave = true;
-        }
+    if (!settings.enableSync || !Number.isFinite(settings.syncInterval) || settings.syncInterval <= 0) {
+      settings.syncInterval = 0;
+      settings.enableSync = false;
+    }
+    settings.syncInterval = Math.min(60, Math.floor(settings.syncInterval));
+    if (!settings.syncInterval) settings.enableSync = false;
+    for (const field of ['ignoreFolders', 'ignoreFiles', 'ignoreExtensions'] as const) {
+      if (!Array.isArray(settings[field])) settings[field] = [...DEFAULT_SETTINGS[field]];
+      else settings[field] = settings[field].filter(value => typeof value === 'string');
+    }
+    if (!['incremental', 'full'].includes(settings.syncMode)) settings.syncMode = 'incremental';
+    if (!['bidirectional', 'uploadOnly', 'downloadOnly'].includes(settings.syncDirection)) settings.syncDirection = 'bidirectional';
+    if (!['keepLocal', 'keepRemote', 'merge'].includes(settings.conflictPolicy)) settings.conflictPolicy = 'merge';
+    for (const type of Object.keys(DEFAULT_SETTINGS.providerPolicies) as StorageProviderType[]) {
+      const policy = settings.providerPolicies[type] || (settings.providerPolicies[type] = defaultProviderPolicy());
+      if (!['bidirectional', 'uploadOnly', 'downloadOnly'].includes(policy.direction)) policy.direction = 'bidirectional';
+      for (const field of ['ignoreFolders', 'ignoreFiles', 'ignoreExtensions'] as const) {
+        policy[field] = Array.isArray(policy[field]) ? policy[field].filter(value => typeof value === 'string') : [];
       }
     }
-
-    // 检查 GitHub 配置
-    if (this.plugin.settings.providerSettings.github) {
-      const githubConfigured =
-        this.plugin.settings.providerSettings.github?.token &&
-        this.plugin.settings.providerSettings.github?.repository &&
-        this.plugin.settings.providerSettings.github?.branch;
-
-      if (githubConfigured) {
-        const isInEnabled = this.plugin.settings.enabledProviders.includes('github');
-        const isEnabled = this.plugin.settings.providerSettings.github?.enabled;
-
-        if (isEnabled && !isInEnabled) {
-          this.logger.info('修复：GitHub已启用但不在enabledProviders列表中');
-          this.plugin.settings.enabledProviders.push('github');
-          needSave = true;
-        } else if (!isEnabled && isInEnabled) {
-          this.logger.info('修复：GitHub在enabledProviders列表中但未启用，从列表中移除');
-          this.plugin.settings.enabledProviders = this.plugin.settings.enabledProviders.filter(p => p !== 'github');
-          needSave = true;
-        }
-      }
-    }
-    
-    // 处理同步间隔与自动同步关联逻辑
-    if (this.plugin.settings.syncInterval === 0 && this.plugin.settings.enableSync) {
-      this.logger.info('同步间隔为0，自动关闭自动同步');
-      this.plugin.settings.enableSync = false;
-      needSave = true;
-    } else if (this.plugin.settings.syncInterval > 0 && !this.plugin.settings.enableSync) {
-      // 注意：不自动打开，只修复间隔与状态的不一致
-      this.logger.info('同步间隔大于0但同步未启用，可能存在不一致');
-    }
-    
-    return needSave;
+    return JSON.stringify(settings) !== before;
   }
-} 
+}

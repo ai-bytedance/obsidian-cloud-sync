@@ -60,9 +60,8 @@ export interface GitHubCommitResponse {
   sha: string;
 }
 
-export interface GitHubPutFileResponse {
-  content: GitHubContentFile;
-  commit: {
-    sha: string;
-  };
+export interface GitHubTreeResponse {
+  sha: string;
+  truncated: boolean;
+  tree: Array<{ path: string; mode: string; type: 'blob' | 'tree' | 'commit'; sha: string; size?: number }>;
 }

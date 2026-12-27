@@ -1,10 +1,10 @@
 {
   "id": "cloud-sync",
   "name": "Cloud sync",
-  "version": "1.0.2",
-  "minAppVersion": "0.15.0",
-  "description": "将笔记同步到多种云盘服务，提供端到端加密保护。",
+  "version": "2.0.0",
+  "minAppVersion": "1.10.3",
+  "description": "Sync notes and attachments with cloud storage services using optional file encryption.",
   "author": "Bing",
   "authorUrl": "https://github.com/ai-bytedance",
   "isDesktopOnly": false
-} 
+}

@@ -8,7 +8,7 @@ export type StorageProviderType = 'webdav' | 'gdrive' | 'onedrive' | 'icloud' | 
  * 冲突策略
  * @author Bing
  */
-export type ConflictPolicy = 'overwrite' | 'keepLocal' | 'keepRemote' | 'merge';
+export type ConflictPolicy = 'keepLocal' | 'keepRemote' | 'merge';
 
 /**
  * 同步模式
@@ -45,7 +45,6 @@ export type FilterMode = 'simple' | 'wildcard' | 'regex';
  * @author Bing
  */
 export interface WebDAVSettings {
-  enabled: boolean;
   username: string;
   password: string;
   serverUrl: string;
@@ -59,21 +58,12 @@ export interface WebDAVSettings {
  * Google Drive设置
  * @author Bing
  */
-export interface GoogleDriveSettings {
-  enabled: boolean;
+export interface CloudDriveSettings {
+  accessToken: string;
   clientId: string;
   clientSecret: string;
-  syncPath: string;
-}
-
-/**
- * OneDrive设置
- * @author Bing
- */
-export interface OneDriveSettings {
-  enabled: boolean;
-  clientId: string;
-  clientSecret: string;
+  refreshToken: string;
+  expiresAt: number;
   syncPath: string;
 }
 
@@ -82,9 +72,7 @@ export interface OneDriveSettings {
  * @author Bing
  */
 export interface iCloudSettings {
-  enabled: boolean;
-  appId: string;
-  password: string;
+  directory: string;
   syncPath: string;
 }
 
@@ -93,8 +81,6 @@ export interface iCloudSettings {
  * @author Bing
  */
 export interface GitHubSettings {
-  enabled: boolean;
-  username: string;
   token: string;
   repository: string;
   branch: string;
@@ -115,12 +101,26 @@ export interface EncryptionSettings {
  * @author Bing
  */
 export interface ProviderSettings {
-  webdav?: WebDAVSettings;
-  gdrive?: GoogleDriveSettings;
-  onedrive?: OneDriveSettings;
-  icloud?: iCloudSettings;
-  github?: GitHubSettings;
+  webdav: WebDAVSettings;
+  gdrive: CloudDriveSettings;
+  onedrive: CloudDriveSettings;
+  icloud: iCloudSettings;
+  github: GitHubSettings;
 }
+
+export interface ProviderPolicy {
+  custom: boolean;
+  direction: SyncDirection;
+  autoSync: boolean;
+  ignoreFolders: string[];
+  ignoreFiles: string[];
+  ignoreExtensions: string[];
+}
+
+export const defaultProviderPolicy = (): ProviderPolicy => ({
+  custom: false, direction: 'bidirectional', autoSync: true,
+  ignoreFolders: [], ignoreFiles: [], ignoreExtensions: []
+});
 
 /**
  * 插件设置
@@ -128,12 +128,14 @@ export interface ProviderSettings {
  */
 export interface PluginSettings {
   // 通用设置
+  setupConfirmed: boolean;
   enableSync: boolean;
   syncInterval: number; // 分钟，0表示禁用自动同步
   
   // 存储提供商设置
   enabledProviders: StorageProviderType[];
   providerSettings: ProviderSettings;
+  providerPolicies: Record<StorageProviderType, ProviderPolicy>;
   
   // 加密设置
   encryption: EncryptionSettings;
@@ -162,14 +164,18 @@ export interface PluginSettings {
  */
 export const DEFAULT_SETTINGS: PluginSettings = {
   // 通用设置
+  setupConfirmed: false,
   enableSync: false,
   syncInterval: 0, // 默认值改为0，与enableSync=false保持一致
   
   // 存储提供商设置
   enabledProviders: [],
+  providerPolicies: {
+    webdav: defaultProviderPolicy(), github: defaultProviderPolicy(), gdrive: defaultProviderPolicy(),
+    onedrive: defaultProviderPolicy(), icloud: defaultProviderPolicy()
+  },
   providerSettings: {
     webdav: {
-      enabled: false,
       username: '',
       password: '',
       serverUrl: '',
@@ -178,14 +184,12 @@ export const DEFAULT_SETTINGS: PluginSettings = {
       requestDelay: 'normal'
     },
     icloud: {
-      enabled: false,
-      appId: '',
-      password: '',
+      directory: '',
       syncPath: ''
     },
+    gdrive: { accessToken: '', clientId: '', clientSecret: '', refreshToken: '', expiresAt: 0, syncPath: 'Obsidian' },
+    onedrive: { accessToken: '', clientId: '', clientSecret: '', refreshToken: '', expiresAt: 0, syncPath: 'Obsidian' },
     github: {
-      enabled: false,
-      username: '',
       token: '',
       repository: '',
       branch: 'main',
@@ -200,7 +204,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   },
   
   // 同步设置
-  conflictPolicy: 'overwrite',
+  conflictPolicy: 'merge',
   syncMode: 'incremental',
   syncDirection: 'bidirectional',
   deleteRemoteExtraFiles: false, // 默认不删除远程端多余文件
@@ -215,4 +219,4 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   debugMode: false,
   logLevel: 'info',
   networkDetection: false
-}; 
+};

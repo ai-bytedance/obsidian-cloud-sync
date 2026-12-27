@@ -1,0 +1,31 @@
+name: Package plugin
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:loopback
+      - run: npm run build
+      - name: Verify versions
+        run: node -e "const p=require('./package.json').version;if(p!==require('./manifest.json').version||(process.env.GITHUB_REF_TYPE==='tag'&&process.env.GITHUB_REF_NAME!==p))process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloud-sync
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error

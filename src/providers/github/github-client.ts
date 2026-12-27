@@ -1,24 +1,28 @@
-import { requestUrl, RequestUrlParam } from 'obsidian';
+import { RequestUrlParam } from 'obsidian';
+import { HttpRequest } from '@providers/common/http-request';
 import { StorageProviderError } from '@providers/common/storage-provider';
 import { GitHubSettings } from '@models/plugin-settings';
 import {
   GitHubCommitResponse,
   GitHubContentFile,
   GitHubContentItem,
-  GitHubPutFileResponse,
   GitHubRepoRef,
-  GitHubRepoResponse
+  GitHubRepoResponse,
+  GitHubTreeResponse
 } from './github-types';
 import {
   encodeGitHubContent,
+  encodeGitHubPath,
   normalizeGitHubPath,
   parseRepositoryConfig
 } from './github-utils';
 
 export class GitHubClient {
   private readonly apiBase = 'https://api.github.com';
+  private readonly http = new HttpRequest('GitHub');
 
   constructor(private readonly settings: GitHubSettings) {}
+  setRequestGuard(guard: () => void) { this.http.setGuard(guard); }
 
   getRepoRef(): GitHubRepoRef {
     return parseRepositoryConfig(this.settings);
@@ -61,7 +65,7 @@ export class GitHubClient {
     );
 
     if (!Array.isArray(commits) || commits.length === 0) {
-      return new Date(0);
+      throw new StorageProviderError('无法获取文件提交时间', 'INVALID_RESPONSE');
     }
 
     return new Date(commits[0].commit.committer.date);
@@ -70,7 +74,7 @@ export class GitHubClient {
   async getContents(path: string, branch: string): Promise<GitHubContentItem | GitHubContentItem[]> {
     const { owner, repo } = this.getRepoRef();
     const normalizedPath = normalizeGitHubPath(path);
-    const suffix = normalizedPath ? `/${encodeURI(normalizedPath)}` : '';
+    const suffix = normalizedPath ? `/${encodeGitHubPath(normalizedPath)}` : '';
     const query = new URLSearchParams({ ref: branch });
 
     return this.requestJson<GitHubContentItem | GitHubContentItem[]>(
@@ -78,48 +82,65 @@ export class GitHubClient {
     );
   }
 
-  async putFile(
-    path: string,
-    content: string | ArrayBuffer,
-    branch: string,
-    message: string,
-    sha?: string
-  ): Promise<GitHubPutFileResponse> {
+  async getTree(ref: string, recursive = true): Promise<GitHubTreeResponse> {
     const { owner, repo } = this.getRepoRef();
-    const normalizedPath = normalizeGitHubPath(path);
+    return this.requestJson(`/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}${recursive ? '?recursive=1' : ''}`);
+  }
 
-    if (!normalizedPath) {
-      throw new StorageProviderError('GitHub 不支持将内容写入仓库根路径', 'INVALID_PATH');
-    }
+  async getHead(branch: string): Promise<string> {
+    const { owner, repo } = this.getRepoRef();
+    const result = await this.requestJson<{object: {sha: string}}>(`/repos/${owner}/${repo}/git/ref/heads/${encodeGitHubPath(branch)}`);
+    return result.object.sha;
+  }
 
-    const body = {
-      message,
-      content: encodeGitHubContent(content),
-      branch,
-      sha
-    };
+  async getCommitTree(sha: string): Promise<string> {
+    const { owner, repo } = this.getRepoRef();
+    const result = await this.requestJson<{tree: {sha: string}}>(`/repos/${owner}/${repo}/git/commits/${sha}`);
+    return result.tree.sha;
+  }
 
-    return this.requestJson<GitHubPutFileResponse>(`/repos/${owner}/${repo}/contents/${encodeURI(normalizedPath)}`, {
-      method: 'PUT',
-      body: JSON.stringify(body)
+  async createBlob(content: ArrayBuffer): Promise<string> {
+    const result = await this.gitWrite<{sha: string}>('blobs', { content: encodeGitHubContent(content), encoding: 'base64' });
+    return result.sha;
+  }
+
+  async createTree(baseTree: string, changes: Array<{path: string; mode: string; type: 'blob'; sha: string | null}>): Promise<string> {
+    const result = await this.gitWrite<{sha: string}>('trees', { base_tree: baseTree, tree: changes });
+    return result.sha;
+  }
+
+  async createCommit(parent: string, tree: string, message: string): Promise<string> {
+    const result = await this.gitWrite<{sha: string}>('commits', { message, tree, parents: [parent] });
+    return result.sha;
+  }
+
+  async advanceBranch(branch: string, sha: string): Promise<void> {
+    const { owner, repo } = this.getRepoRef();
+    await this.requestJson(`/repos/${owner}/${repo}/git/refs/heads/${encodeGitHubPath(branch)}`, {
+      method: 'PATCH', body: JSON.stringify({ sha, force: false })
     });
   }
 
-  async deleteFile(path: string, sha: string, branch: string, message: string): Promise<void> {
+  private async gitWrite<T>(resource: string, body: object): Promise<T> {
     const { owner, repo } = this.getRepoRef();
-    const normalizedPath = normalizeGitHubPath(path);
+    return this.requestJson<T>(`/repos/${owner}/${repo}/git/${resource}`, { method: 'POST', body: JSON.stringify(body) });
+  }
 
-    await this.requestJson(`/repos/${owner}/${repo}/contents/${encodeURI(normalizedPath)}`, {
-      method: 'DELETE',
-      body: JSON.stringify({
-        message,
-        sha,
-        branch
-      })
+  async getRawFile(path: string, branch: string): Promise<ArrayBuffer> {
+    const { owner, repo } = this.getRepoRef();
+    const query = new URLSearchParams({ ref: branch });
+    const response = await this.request(`/repos/${owner}/${repo}/contents/${encodeGitHubPath(path)}?${query}`, {
+      headers: { Accept: 'application/vnd.github.raw+json' }
     });
+    return response.arrayBuffer;
   }
 
   private async requestJson<T>(path: string, options: Partial<RequestUrlParam> = {}): Promise<T> {
+    const response = await this.request(path, options);
+    return response.text ? JSON.parse(response.text) as T : undefined as T;
+  }
+
+  private async request(path: string, options: Partial<RequestUrlParam> = {}) {
     const params: RequestUrlParam = {
       url: `${this.apiBase}${path}`,
       method: options.method || 'GET',
@@ -134,47 +155,7 @@ export class GitHubClient {
       throw: false
     };
 
-    const response = await requestUrl(params);
-
-    if (response.status < 200 || response.status >= 300) {
-      throw this.handleError(response.status, response.text);
-    }
-
-    if (!response.text) {
-      return undefined as T;
-    }
-
-    return JSON.parse(response.text) as T;
-  }
-
-  private handleError(status: number, responseText: string): StorageProviderError {
-    let message = 'GitHub 请求失败';
-
-    try {
-      const parsed = JSON.parse(responseText) as { message?: string };
-      if (parsed.message) {
-        message = parsed.message;
-      }
-    } catch (_error) {
-      if (responseText) {
-        message = responseText;
-      }
-    }
-
-    switch (status) {
-      case 401:
-        return new StorageProviderError('GitHub 认证失败，请检查 Token', 'AUTH_FAILED');
-      case 403:
-        return new StorageProviderError(`GitHub 拒绝访问: ${message}`, 'FORBIDDEN');
-      case 404:
-        return new StorageProviderError(`GitHub 资源不存在: ${message}`, 'NOT_FOUND');
-      case 409:
-        return new StorageProviderError(`GitHub 资源冲突: ${message}`, 'CONFLICT');
-      case 422:
-        return new StorageProviderError(`GitHub 请求无效: ${message}`, 'INVALID_REQUEST');
-      default:
-        return new StorageProviderError(`GitHub 请求失败(${status}): ${message}`, 'UNKNOWN_ERROR');
-    }
+    return this.http.send(params);
   }
 
   async getFile(path: string, branch: string): Promise<GitHubContentFile> {

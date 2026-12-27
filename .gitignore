@@ -4,7 +4,6 @@
 
 # npm
 node_modules
-package-lock.json
 
 # build
 main.js
@@ -37,13 +36,4 @@ yarn-error.log*
 # 运行时数据
 .obsidian/
 .obsidian-dev/
-.hotreload 
-
-# 测试
-*/tests/*
-
-# docs
-docs/*
-
-# md文件
-*.md
+.hotreload
