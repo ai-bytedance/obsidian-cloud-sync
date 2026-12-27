@@ -1,113 +1,77 @@
 # Cloud Sync 云盘同步插件
 
-> 当前为 2.0.0 开发版本。请使用独立测试 Vault 和云盘目录验证，备份重要文件后再使用。
+将 Obsidian 的笔记、图片和附件同步到你自己的云盘。支持多云盘同步、文件内容加密和冲突恢复。
 
-**从 1.x 升级：** 新版使用不同的同步引擎、凭据存储和加密格式，不迁移历史凭据、同步记录或旧加密文件。升级前备份 Vault 和远程数据；保留原插件版本及原加密密钥以读取旧密文。首次打开设置须确认备份要求，自动同步与删除传播均默认关闭。建议配置独立的远程同步目录并先预览同步。详见 [CHANGELOG.md](CHANGELOG.md)。
+[![GitHub Release](https://img.shields.io/github/v/release/ai-bytedance/obsidian-cloud-sync)](https://github.com/ai-bytedance/obsidian-cloud-sync/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE) · [插件市场](https://community.obsidian.md/plugins/cloud-sync) · [详细使用指南](docs/guide.md) · [更新日志](CHANGELOG.md)
 
-Cloud Sync 将 Obsidian Vault 中的笔记和普通附件同步到云盘。支持双向同步、仅上传、仅下载，手动同步、文件变更触发和定时同步，以及可选文件内容加密。
+> **2.0.0 升级提醒：** 新版不迁移 1.x 凭据、同步记录或旧加密文件。请先备份本地及云盘数据，保留原版本和加密密钥，并使用独立同步目录。当前仍在持续验证阶段，建议先在测试 Vault 中试用。
 
-## 支持范围
+![Cloud Sync 2.0 同步概览](docs/images/overview.jpg)
 
-| 云盘 | 接入方式 | 删除传播 | 平台与限制 |
-| --- | --- | --- | --- |
-| WebDAV | WebDAV 协议，包含坚果云请求节流 | 支持；远程覆盖和删除需要强 ETag | 桌面/移动目标 |
-| GitHub | Git Data REST API，批量提交 | 支持 | 桌面/移动目标；不支持空目录 |
-| Google Drive | Drive API v3，桌面 OAuth 登录 / 令牌 | 支持可恢复删除；远端删除需确认回收站记录 | 个人 My Drive 普通文件；单文件最大 100 MiB |
-| OneDrive | Microsoft Graph v1.0，桌面 OAuth / 移动端设备码 / 令牌 | 支持 | 当前用户的 Drive；单文件最大 250 MB |
-| iCloud Drive | 操作系统已同步的本地目录 | 本地删除可传播到恢复目录；不自动传播远端缺失 | 仅桌面；文件须在本地可用 |
+## 核心功能
 
-五种后端均已接入统一的同步计划与执行引擎。当前验证覆盖自动化回归、模拟 API 请求、真实本机 HTTP 回环及实际磁盘文件；尚未完成本版本全部真实云账号、桌面及移动端端到端验证。Google Drive 和 OneDrive 支持桌面浏览器授权、PKCE 和已有刷新凭据的自动续期；OneDrive 移动端支持设备码授权，Google Drive 移动端使用手动令牌或刷新凭据。iCloud 依赖操作系统自身的云同步，不直接访问 Apple 云 API。
+- 双向同步、仅上传、仅下载；支持手动、定时和文件变更触发。
+- 全局及独立云盘策略，支持选择性同步、增量比较和同步预览。
+- 冲突备份、文本比较、手动合并及恢复副本。
+- 可选 AES-256-GCM 文件内容加密及独立的本地凭据保护。
+- 同步进度、任务记录、取消操作和批量删除保护。
 
-## 安装与开发
+## 支持的云盘
 
-环境：Obsidian 1.10.3 或以上；源码构建需要 Node.js 20 或以上（CI 使用 Node.js 22）。
+| 云盘 | 配置方式 |
+| --- | --- |
+| WebDAV | 服务器地址、用户名、密码（支持坚果云、Nextcloud） |
+| GitHub | 仓库、Token、分支 |
+| Google Drive | 自建 OAuth 客户端或手动令牌（移动端使用手动凭据） |
+| OneDrive | 自建 OAuth 客户端或手动令牌（移动端支持设备码） |
+| iCloud Drive | 系统已同步且下载到本地的目录，仅桌面端 |
 
-```bash
-git clone https://github.com/ai-bytedance/obsidian-cloud-sync.git
-cd obsidian-cloud-sync
-npm ci
-npm test
-npm run test:loopback
-npm run build
-```
+五种云盘均已接入同步引擎；自动化测试已通过，完整真实云账号及移动端验收仍在进行中。
 
-Cloud Sync 已有 [Obsidian 社区目录登记](https://community.obsidian.md/users/ai-bytedance)；已发布版本可通过 Obsidian 第三方插件搜索 `Cloud sync` 安装。开发版本可将构建生成的 `main.js` 与 `manifest.json`、`styles.css` 安装到 Vault 的 `.obsidian/plugins/cloud-sync/`（如使用自定义配置目录则对应调整），在第三方插件设置中启用 Cloud Sync。
+![五种云盘设置](docs/images/providers.jpg)
 
-`npm run dev` 监听源码并重新打包；`npm run build` 先进行 TypeScript 检查，再生成发布文件。`npm run test:loopback` 使用本机临时随机端口测试实际 OAuth 回调监听与释放，模拟远端令牌交换，不需要真实账号。CI 配置在 Linux、macOS、Windows 上运行测试与构建。`Package plugin` 工作流在手动触发或推送版本标签时重新验证并生成安装产物。`Prepare draft release` 需手动指定已存在且与版本一致的 `X.Y.Z` 标签（不带 `v`），三平台验证通过后创建带安装文件的预发行草稿；正式发布仍需人工确认。官方目录通过 GitHub Release 发现更新并执行自动审核。
+## 安装与使用
 
-## 配置
+要求 Obsidian 1.10.3 或以上。
 
-打开插件设置，顶部“同步概览”展示已启用云盘、已填写配置、最近文件变更数和任务状态，并提供立即同步、预览同步、取消、同步记录和冲突恢复入口。运行期间显示各云盘已确认文件操作数及进度。云盘列表显示启用及配置状态（不代表连接已验证）。启用目标云盘后，在独立配置区填写凭据、同步路径并测试连接，也可选择“单云盘同步 → 预览并同步”。各云盘可展开“独立同步策略”，覆盖全局同步方向、退出自动同步以及附加文件/目录/扩展名过滤；全局排除规则始终生效。底部独立的“高级”区域用于配置全局同步方向、冲突策略、删除传播、加密、本地凭据保护、网络检测及日志。界面沿用 Obsidian 原生明暗主题和字体，采用单层分组、统一行距、全宽多行输入框及窄屏纵向布局。
+1. 在 Obsidian 的「设置 → 第三方插件」搜索 **Cloud sync**，安装并启用。
+2. 若社区目录尚未更新至 2.0.0，可从 [GitHub Releases](https://github.com/ai-bytedance/obsidian-cloud-sync/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放入 Vault 的 `.obsidian/plugins/cloud-sync/`，重新加载并启用插件。
+3. 打开插件设置，阅读并确认备份要求，然后选择云盘并填写配置。
+4. 点击「测试连接」，再通过「预览同步」核对文件变更，确认后同步。
+5. 首次同步验证成功后，再按需开启自动同步和删除传播。
 
-首次测试建议关闭自动同步和删除传播、选择独立目录。点击云盘对应的“测试连接”检查读取能力，再执行手动同步验证写入能力。凭据需在各设备分别配置；当前基线不导入历史版本的凭据或同步记录。
+### 常用配置
 
-### WebDAV
+- **WebDAV：** 填写完整服务器 URL、用户名、密码和可选同步路径；坚果云使用应用密码。
+- **GitHub：** 仓库使用 `owner/repo` 格式，选择已有分支（默认 `main`），Fine-grained PAT 仅授权目标仓库的 Contents 读写和 Metadata 读取。GitHub 不同步空目录。
+- **Google Drive / OneDrive / iCloud：** 查看 [详细配置步骤及限制](docs/guide.md#配置)。
 
-- 服务器 URL：完整 HTTP(S) 地址，建议 HTTPS。
-- 用户名及密码：坚果云填写应用密码。
-- 同步路径：相对服务器目录；留空表示根目录。
-- 坚果云可选择账户类型和请求延迟，降低短时请求密度。
+![GitHub 仓库配置](docs/images/github.jpg)
 
-### GitHub
+### 高级设置
 
-- 仓库：必须填写 `owner/repo`，例如 `ai-bytedance/obsidian-test`。
-- 个人访问令牌：建议 Fine-grained PAT，仅授权目标仓库，Contents 为 Read and write，Metadata 为 Read-only。
-- 分支：已有分支，默认 `main`。仓库必须包含初始提交。
-- 同步路径：留空表示仓库根目录；建议使用专用子目录。
+在独立的「高级」区配置加密、凭据保护、同步方向、冲突处理及文件过滤。自动同步和删除传播默认关闭。启用加密前应备份文件及密钥；文件名和路径不会加密。测试连接只验证读取能力，写入权限需通过实际同步确认。
 
-一次同步将变更写为 Git blob，再生成一棵 Git tree 和一个 commit，最后以非强制方式推进分支。相同内容的文件复用当前仓库树或本批次已存在的 blob；未加密且内容不变的改名可避免重新上传数据。旧路径仍遵循删除传播设置和历史版本核验，启用删除传播且符合条件时新路径与旧路径删除在同一个 commit 中完成。无路径事件推断或强制删除。检测到并发分支变化时停止提交，提交失败时不会执行本地下载或删除；未确认的操作在下次同步时重新比较。单文件上传限制为 100 MiB（加密后的数据也受限制）。Git 不跟踪空目录，不支持同步范围内的子模块和符号链接。分支保护、GitHub 限流或额外仓库权限可能导致写入失败。
+![高级安全设置](docs/images/security.jpg)
 
-### Google Drive
+更多界面：[首次配置](docs/images/first-run.jpg) · [同步选项与删除保护](docs/images/sync-options.jpg)。以上均为 2.0.0 实际运行截图，使用空白演示 Vault，未填写真实凭据。
 
-在 Google Cloud 中启用 Drive API，配置 OAuth 同意屏幕并创建 Desktop app 类型客户端。填写 Client ID、客户端密钥（如果应用要求）和非空独立同步路径（默认 `Obsidian`），点击“登录授权”，在系统浏览器完成同意。插件使用本机随机端口的回调（`http://127.0.0.1:<port>/`）、随机 state 和 PKCE S256 获取访问及刷新令牌。授权范围为 `https://www.googleapis.com/auth/drive`，权限较广，建议使用专门的测试账号；公开发行应用可能需要 Google 审核。也可手动填写已有访问令牌或匹配的刷新凭据；已配置刷新凭据时，插件在同步前刷新即将过期或期限未知的访问令牌。
+## 隐私与权限
 
-移动端暂不提供浏览器授权：Google 的[设备授权流程](https://developers.google.com/identity/protocols/oauth2/limited-input-device)不支持当前插件使用的完整 Drive 权限范围。当前仅同步普通文件和文件夹，不支持 Google Docs 等原生文档、快捷方式、共享云端硬盘或同名文件。超过 5 MiB 的文件使用上传会话分片传输；遇到网络或服务端错误时尝试从服务端确认的字节位置继续。
+- 插件开源免费，使用云盘需对应服务账户；第三方服务可能收费或限制配额，捐赠完全自愿。
+- 同步时将相关笔记、附件及必要元数据发送至你配置的 WebDAV 服务、GitHub API、Google Drive API 或 Microsoft Graph；授权时访问对应 OAuth 服务，桌面授权使用临时本机回调。
+- iCloud 功能仅访问用户明确指定的 Vault 外部目录，以便利用系统同步。凭据保存在设备的 Vault 专属本地存储，可选加密保护。
+- 不包含遥测、广告或自行下载更新。详细的数据处理方式及安全限制见 [使用指南](docs/guide.md#隐私网络和权限)。
 
-### OneDrive
+## 开发与反馈
 
-在 Microsoft Entra ID 创建公共客户端应用，选择支持 common 端点的账号类型，授权 Microsoft Graph 的委托权限 `Files.ReadWrite`。配置移动和桌面应用平台的 loopback 回调 `http://localhost/callback`，使用随机端口和 PKCE；插件使用 common 授权端点及 offline_access 请求刷新令牌。填写 Client ID 和非空独立同步路径（默认 `Obsidian`）后点击“登录授权”。移动端需在应用注册的身份验证配置中启用公共客户端流，随后打开 Microsoft 官方页面输入插件显示的设备码，插件轮询授权结果；也可手动填写访问或刷新令牌。不支持共享快捷方式或特殊包对象。超过 10 MiB 的文件使用上传会话分片传输；发生网络错误、服务端错误或片段范围错误时查询服务端确认的上传位置。
+欢迎通过 [Issues](https://github.com/ai-bytedance/obsidian-cloud-sync/issues) 反馈问题或提出建议。源码构建与测试需要 Node.js 20 或以上：`npm ci`、`npm test`、`npm run test:loopback`、`npm run build`。更多内容见 [使用与开发指南](docs/guide.md)。
 
-Google Drive 与 OneDrive 均支持跨同步任务恢复新文件上传（包括 OAuth 刷新后重建提供商实例），分片上传时显示服务端确认的字节进度。每次仍重新执行同步预检，仅在云盘账号、父目录、文件名及实际待上传字节哈希一致、且目标仍不存在时复用有效会话。最多保留 64 个会话；未启用本地凭据保护时仅暂存内存，启用后使用独立的 AES-GCM 密文保存在 Vault 专属设备存储中，重启后解锁可恢复有效会话。会话地址不写入普通配置、Vault 文件或日志。锁定时清空内存，清除缓存、重置凭据或修改保护口令时清除持久化会话。覆盖已有文件不复用跨任务会话，加密文件因每次生成随机密文通常不满足复用条件。会话失效或位置异常时停止该任务，下次重新扫描再开始上传。
+## 捐赠支持
 
-### iCloud Drive
+如果 Cloud Sync 对你有帮助，欢迎自愿支持开发。捐赠不会影响插件功能的使用。
 
-在系统中启用 iCloud Drive，准备与 Vault 完全不重叠的独立本地目录，并确认文件已经下载。填入该目录的绝对路径，按需填写相对同步路径。插件仅读写本地目录，不负责 iCloud 账号授权、上传状态监控或强制下载占位文件。遇到符号链接或未下载的 .icloud 占位文件时停止扫描。本地删除传播时将已核验内容移动到所配置根目录的 `.cloud-sync-trash/<id>/原路径`，不永久删除；该目录不参与同步。由于无法可靠区分暂时不可用与真正的云端删除，云端缺失不自动删除 Vault 文件。
-
-## 同步行为和安全
-
-- 同步先扫描和只读预检，生成计划，再执行远端变更、提交批次、本地操作和保存检查点。预检失败不会启动该云盘的文件变更；多个云盘顺序同步，任一失败时停止后续云盘。选择预览同步时逐个云盘展示计划、文件路径、操作类型及是否备份，确认后仍核验版本；取消不执行该云盘的计划，但不会撤销先前已完成云盘的操作。单云盘运行不会改变全局多云盘删除保护规则。
-- 增量同步利用强版本标记与内容哈希。Google Drive 使用 Changes API、OneDrive 使用 Delta 游标，云盘无变更时复用经过校验的目录清单；发现变更、游标过期或缓存损坏时重新扫描。GitHub 在同一会话复用相同 tree SHA 的清单。WebDAV、iCloud 仍递归扫描目录。未加密的增量模式在同一插件运行会话内复用大小、修改时间、创建时间保持一致且未收到变更事件的本地文件哈希；执行覆盖或删除前仍重新核验内容。全量模式重新比较内容，加密模式重新验证密文及密钥。
-- 保留 Markdown、双向链接、图片和其他附件的原始字节。支持文件名、文件夹、扩展名过滤；普通文本按字面匹配，`*`、`?` 为通配符，正则表达式须用 `/.../` 包围。无效规则在设置中提示且不保存，同步预检也会拒绝无效规则。高级设置提供全局规则匹配测试及排除原因。配置目录、隐藏文件与目录、冲突备份自动排除，超过 200 字符的文件路径不参与同步。
-- 同步历史按云盘、账户或仓库及同步路径隔离。双向本地/远程同时修改时按冲突策略选取版本，并把被替换的内容备份至 `.cloud-sync-conflicts/`；“保留最新版本”按时间选择，并非自动文本合并。同步概览的“冲突与恢复”支持搜索、分页、按备份修改时间排序、对比当前文件与备份（256 KiB 以内的 UTF-8 文本）、有限规模的行级差异高亮、手动编辑合并内容及校验后恢复独立副本，不覆盖原文件。
-- 下载先写入同目录隐藏暂存文件并校验内容，对已有文件保存可恢复备份，再执行替换和内容回读。正常异常时尽量还原原文件，若替换时出现并发文件或系统中断，旧版本仍保存在备份或隐藏暂存文件中。Obsidian 跨平台 DataAdapter 不保证多次重命名为单一原子事务。
-- 删除传播默认关闭。首次同步不会因一端缺失而删除另一端文件；仅此前同步成功且另一端未修改的文件才可能传播删除。单云盘计划删除达到 20 个，或至少 5 个且达到既有同步记录数量的一半时，普通及自动同步停止执行，需通过预览勾选确认。多个云盘同时启用时不传播远程到本地的删除。本地文件移入回收站，不自动删除空目录。Google Drive 删除使用回收站，并保存本地备份；除经确认的同 ID 移动外，反向删除要求原文件 ID 确认已进入回收站，权限丢失或无法确认的硬删除不传播。iCloud 仅传播本地到远端的删除，并保存本地备份。
-- 未加密文件的改名或跨目录移动，可在唯一内容哈希匹配、源路径有已确认历史、新路径未被跟踪且符合相应删除传播条件时合并为移动计划。WebDAV 使用带源 ETag 和禁止覆盖的 MOVE，OneDrive 使用条件元数据更新，Google Drive 存在强 ETag 时尝试更新名称及父目录，否则使用原有上传/删除流程。移动前备份旧内容、移动后检查新旧路径及内容；结果不明确时停止，不盲目重放。反向移动先校验并写入新路径，再将旧本地文件移入回收站，Google Drive 还要求同一远端文件 ID。GitHub 使用 blob 复用，iCloud 保持普通文件传输及可恢复删除；不自动删除原空目录，不执行目录级原子移动。移动也计入批量删除保护。
-- 可选 AES-256-GCM 文件内容加密，以 PBKDF2-SHA-256 派生密钥，每个文件使用随机盐和随机 IV。密钥至少 16 字符，各设备须使用同一密钥。文件名、路径和大小不会隐藏。令牌、密码及密钥存储于 Obsidian 的 Vault 专属本地存储，不写入普通插件 data.json。
-- 建议在“高级 → 安全 → 本地凭据保护”启用独立保护口令（至少 16 字符），以 AES-256-GCM 加密本地凭据，使用随机盐和 IV、PBKDF2-SHA-256 600000 次迭代。与文件内容加密独立，仅保护本设备存储中的凭据。启动后需解锁，锁定时暂停所有同步及设置编辑；已解锁时可验证原口令后修改保护口令。口令不持久化，遗忘只能重置本地凭据并重新配置、授权（原文件加密密钥仍须自行备份）。默认不启用此模式；它不是操作系统钥匙串，无法防御能访问已解锁插件内存的程序。Obsidian 的 [SecretStorage](https://docs.obsidian.md/plugins/guides/secret-storage) 同样基于 Vault 专属本地存储。
-- 启用、关闭或更换加密密钥前请备份，并使用新的独立同步目录。同步历史记录加密模式及加密的密钥校验值；预检发现密钥或格式异常时停止该云盘的全部文件变更。没有历史记录时仍检查同步范围内现有文件。
-- 非 GitHub 后端不是整个 Vault 的事务性更新；部分文件可能先于错误成功传输。同步前保存待执行路径，异常结束后仅保留确认结果；未确认路径不依据旧记录传播删除。Google Drive 覆盖前重新检查身份、父目录和版本，存在强 ETag 时附带条件请求；Google Drive 和 iCloud 的覆盖保留旧内容备份，但仍不具备可靠的原子版本条件覆盖保证，避免多个客户端同时写入同一文件。
-- 高级网络检测开启时，移动端只允许已识别的 Wi-Fi 或以太网，桌面端允许未知类型的在线网络；关闭时不限制网络类型，但网络云盘仍要求在线。自动同步统一调度文件事件（5 秒合并）、1–60 分钟定时器、网络恢复和失败重试，仅在 Obsidian 运行时工作。临时网络、限流或服务端错误会按 15/30/60 秒退避尝试重新同步，重新预检而非直接重放写请求。
-- 同步概览提供同步状态和取消入口，手动同步通知显示计划及执行进度。最近 100 次符合当前记录结构的已结束任务保存在插件目录的 `task-history.json` 中，支持按状态、云盘及时间筛选，查看各云盘确认的文件操作数、失败路径和原因，并重新预检失败云盘。HTTP 读取操作设有 60 秒本地等待上限，有限重试；写入请求不盲目重试。Obsidian requestUrl 不提供请求级取消，取消同步会停止后续动作，等待已发出的写入完成。
-- 日志仅记录插件自身事件，当前会话最多 1000 条；导出前请检查文件名等隐私信息。清除缓存会清除同步检查点、远端目录、会话哈希及未完成上传会话缓存，不会删除笔记、任务记录或冲突备份。
-
-## 验收
-
-自动化回归包含 20,000 个未变化文件的内存同步计划，验证不读取远端内容且不生成写操作；该测试不代表真实网络传输速度。正式发布前建议使用独立测试 Vault 及专用远程目录，检查首次同步、双设备编辑、移动、删除确认、网络中断、重启续传、冲突恢复和不同屏幕尺寸下的设置界面。iCloud 一律先确认文件已下载，Google Drive 和 OneDrive 使用测试账号。实际云账号、Obsidian 桌面及移动端验收不由模拟 API 测试替代。
-
-## 排查问题
-
-1. 确认启用的所有云盘均已完整配置，网络可用。
-2. 测试连接通过不代表具备写入权限；检查令牌有效期、权限、分支或远程目录。
-3. GitHub 上没有出现空目录属于正常情况；目录内有文件才会出现在仓库。
-4. 同步失败时检查插件提示以及高级设置中的日志；不要在问题未明确前开启删除传播。
-
-相关接口参考：[GitHub Git REST API](https://docs.github.com/en/rest/git/refs)、[Google Drive 上传](https://developers.google.com/workspace/drive/api/guides/manage-uploads)、[Google OAuth 桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)、[Microsoft Graph 上传会话](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession)、[Microsoft OAuth](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow)、[Microsoft 设备码授权](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)。
-
-## 隐私、网络和权限
-
-- 插件采用 MIT 许可证，源码公开；插件功能本身免费。所选择的云盘服务需要对应账户，第三方服务可能有独立付费套餐、存储配额及费用。
-- 同步仅向用户配置的 WebDAV 服务、GitHub API、Google Drive API 或 Microsoft Graph 及其授权、上传、下载会话地址发送相应笔记、附件和必要的元数据。OAuth 登录访问 Google 或 Microsoft 授权服务；桌面授权在本机回环地址临时监听回调。
-- iCloud 功能在桌面端访问用户明确配置的 Vault 外部本地目录；其他同步使用当前 Vault。桌面专属 Node/Electron 操作受平台检查限制，移动端不执行这些操作。
-- 不包含遥测、广告、自更新下载或自动安装依赖。同步信息、日志及凭据均按前述本地存储行为处理。使用云盘服务须遵守其隐私和使用政策。
+<img src="https://github.com/user-attachments/assets/4f302ecd-b8ea-4930-9980-35b8943ddb0e" alt="捐赠二维码" width="420" />
+<img src="https://github.com/user-attachments/assets/1a6d5d0c-4714-41e5-b0fe-363b86761c8a" alt="原项目支持二维码" width="220" />
 
 License: [MIT](LICENSE).
